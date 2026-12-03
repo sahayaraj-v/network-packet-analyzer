@@ -9,8 +9,8 @@ on:
 
 jobs:
   build-macos:
-    name: Build PacketCraft (macOS 14 Apple Silicon)
-    runs-on: macos-14
+    name: Build PacketCraft (macOS 14+ Apple Silicon)
+    runs-on: macos-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
