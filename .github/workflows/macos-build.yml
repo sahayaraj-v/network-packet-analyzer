@@ -1,0 +1,71 @@
+name: Build macOS 14 App & Artifact
+
+on:
+  push:
+    branches: [ main, "feat/**" ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-macos:
+    name: Build PacketCraft (macOS 14 Apple Silicon)
+    runs-on: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode & Swift versions
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Run PacketCore SwiftPM unit tests
+        run: swift test --filter PacketCoreTests
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate PacketCraft.xcodeproj
+        run: ./Scripts/generate_xcode_project.sh
+
+      - name: Build PacketCraft.app (Release, ad-hoc signed)
+        run: |
+          mkdir -p build/DerivedData
+          xcodebuild build \
+            -project PacketCraft.xcodeproj \
+            -scheme PacketCraft \
+            -configuration Release \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=YES \
+            DEVELOPMENT_TEAM=""
+
+      - name: Verify App Bundle & Embedded SMAppService Helper
+        run: |
+          APP_PATH="build/DerivedData/Build/Products/Release/PacketCraft.app"
+          test -d "${APP_PATH}"
+          test -x "${APP_PATH}/Contents/MacOS/PacketCraft"
+          test -x "${APP_PATH}/Contents/Library/HelperTools/com.packetcraft.helper"
+          test -f "${APP_PATH}/Contents/Library/LaunchDaemons/com.packetcraft.helper.plist"
+          ls -la "${APP_PATH}/Contents/MacOS" "${APP_PATH}/Contents/Library/HelperTools" "${APP_PATH}/Contents/Library/LaunchDaemons"
+
+      - name: Package macOS Release Artifacts (.zip and .dmg)
+        run: |
+          mkdir -p dist
+          APP_PATH="build/DerivedData/Build/Products/Release/PacketCraft.app"
+          ditto -c -k --keepParent "${APP_PATH}" "dist/PacketCraft-macOS14-arm64.zip"
+          hdiutil create -volname "PacketCraft" -srcfolder "${APP_PATH}" -ov -format UDZO "dist/PacketCraft-macOS14-arm64.dmg"
+          shasum -a 256 dist/PacketCraft-macOS14-arm64.zip dist/PacketCraft-macOS14-arm64.dmg | tee dist/SHA256SUMS.txt
+          ls -lh dist/
+
+      - name: Upload macOS Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PacketCraft-macOS14-arm64
+          path: |
+            dist/PacketCraft-macOS14-arm64.zip
+            dist/PacketCraft-macOS14-arm64.dmg
+            dist/SHA256SUMS.txt
+          retention-days: 30
