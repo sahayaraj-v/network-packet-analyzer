@@ -10,22 +10,19 @@ settings:
   base:
     SWIFT_VERSION: "5.10"
     MACOSX_DEPLOYMENT_TARGET: "14.0"
-    ENABLE_HARDENED_RUNTIME: YES
 
 targets:
   PacketCore:
-    type: framework
+    type: library.static
     platform: macOS
     sources:
       - path: Sources/PacketCore
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.packetcraft.core
         DEFINES_MODULE: YES
-        GENERATE_INFOPLIST_FILE: YES
 
   BPFEngine:
-    type: framework
+    type: library.static
     platform: macOS
     sources:
       - path: Sources/BPFEngine
@@ -34,20 +31,16 @@ targets:
       - sdk: libpcap.tbd
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.packetcraft.bpfengine
         DEFINES_MODULE: YES
-        GENERATE_INFOPLIST_FILE: YES
 
   HelperXPCProtocol:
-    type: framework
+    type: library.static
     platform: macOS
     sources:
       - path: Sources/HelperXPCProtocol
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.packetcraft.xpcprotocol
         DEFINES_MODULE: YES
-        GENERATE_INFOPLIST_FILE: YES
 
   com.packetcraft.helper:
     type: tool
@@ -60,6 +53,7 @@ targets:
       - target: PacketCore
       - target: BPFEngine
       - target: HelperXPCProtocol
+      - sdk: libpcap.tbd
       - sdk: Security.framework
     settings:
       base:
@@ -67,8 +61,6 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.packetcraft.helper
         CREATE_INFOPLIST_SECTION_IN_BINARY: YES
         INFOPLIST_FILE: Sources/PacketCraftHelper/Info.plist
-        LD_RUNPATH_SEARCH_PATHS:
-          - "@executable_path/../../Frameworks"
 
   PacketCraft:
     type: application
@@ -83,6 +75,7 @@ targets:
       - target: HelperXPCProtocol
       - target: com.packetcraft.helper
         embed: false
+      - sdk: libpcap.tbd
       - sdk: ServiceManagement.framework
     settings:
       base:

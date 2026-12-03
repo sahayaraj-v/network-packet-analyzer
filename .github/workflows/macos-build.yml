@@ -29,7 +29,7 @@ jobs:
       - name: Generate PacketCraft.xcodeproj
         run: ./Scripts/generate_xcode_project.sh
 
-      - name: Build PacketCraft.app (Release, ad-hoc signed)
+      - name: Build PacketCraft.app (Release, self-contained ad-hoc signed)
         run: |
           mkdir -p build/DerivedData
           xcodebuild build \
@@ -40,16 +40,36 @@ jobs:
             CODE_SIGN_IDENTITY="-" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=YES \
+            ENABLE_HARDENED_RUNTIME=NO \
             DEVELOPMENT_TEAM=""
 
-      - name: Verify App Bundle & Embedded SMAppService Helper
+      - name: Ad-hoc sign & verify App Bundle + Linked Libraries
         run: |
           APP_PATH="build/DerivedData/Build/Products/Release/PacketCraft.app"
           test -d "${APP_PATH}"
           test -x "${APP_PATH}/Contents/MacOS/PacketCraft"
           test -x "${APP_PATH}/Contents/Library/HelperTools/com.packetcraft.helper"
           test -f "${APP_PATH}/Contents/Library/LaunchDaemons/com.packetcraft.helper.plist"
-          ls -la "${APP_PATH}/Contents/MacOS" "${APP_PATH}/Contents/Library/HelperTools" "${APP_PATH}/Contents/Library/LaunchDaemons"
+
+          # Ensure zero @rpath custom framework dependencies remain (prevents dyld Library Validation crashes)
+          echo "--- Linked libraries (PacketCraft) ---"
+          otool -L "${APP_PATH}/Contents/MacOS/PacketCraft"
+          if otool -L "${APP_PATH}/Contents/MacOS/PacketCraft" | grep -q "@rpath/Packet"; then
+            echo "ERROR: Unexpected @rpath dynamic framework link found!"
+            exit 1
+          fi
+
+          echo "--- Linked libraries (com.packetcraft.helper) ---"
+          otool -L "${APP_PATH}/Contents/Library/HelperTools/com.packetcraft.helper"
+          if otool -L "${APP_PATH}/Contents/Library/HelperTools/com.packetcraft.helper" | grep -q "@rpath/Packet"; then
+            echo "ERROR: Unexpected @rpath dynamic framework link found in helper!"
+            exit 1
+          fi
+
+          # Cleanly ad-hoc sign helper first, then app bundle (so embedded helper copy doesn't invalidate app seal)
+          codesign --force --sign - "${APP_PATH}/Contents/Library/HelperTools/com.packetcraft.helper"
+          codesign --force --sign - --entitlements Sources/PacketCraftApp/Resources/PacketCraft.entitlements "${APP_PATH}"
+          codesign --verify --deep --strict --verbose=2 "${APP_PATH}"
 
       - name: Package macOS Release Artifacts (.zip and .dmg)
         run: |
