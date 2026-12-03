@@ -1,0 +1,108 @@
+name: PacketCraft
+options:
+  bundleIdPrefix: com.packetcraft
+  deploymentTarget:
+    macOS: "14.0"
+  xcodeVersion: "15.4"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    ENABLE_HARDENED_RUNTIME: YES
+
+targets:
+  PacketCore:
+    type: framework
+    platform: macOS
+    sources:
+      - path: Sources/PacketCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.packetcraft.core
+        DEFINES_MODULE: YES
+
+  BPFEngine:
+    type: framework
+    platform: macOS
+    sources:
+      - path: Sources/BPFEngine
+    dependencies:
+      - target: PacketCore
+      - sdk: libpcap.tbd
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.packetcraft.bpfengine
+        DEFINES_MODULE: YES
+
+  HelperXPCProtocol:
+    type: framework
+    platform: macOS
+    sources:
+      - path: Sources/HelperXPCProtocol
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.packetcraft.xpcprotocol
+        DEFINES_MODULE: YES
+
+  com.packetcraft.helper:
+    type: tool
+    platform: macOS
+    sources:
+      - path: Sources/PacketCraftHelper
+        excludes:
+          - "*.plist"
+    dependencies:
+      - target: PacketCore
+      - target: BPFEngine
+      - target: HelperXPCProtocol
+      - sdk: Security.framework
+    settings:
+      base:
+        PRODUCT_NAME: com.packetcraft.helper
+        PRODUCT_BUNDLE_IDENTIFIER: com.packetcraft.helper
+        CREATE_INFOPLIST_SECTION_IN_BINARY: YES
+        INFOPLIST_FILE: Sources/PacketCraftHelper/Info.plist
+        LD_RUNPATH_SEARCH_PATHS:
+          - "@executable_path/../../Frameworks"
+
+  PacketCraft:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/PacketCraftApp
+        excludes:
+          - "Resources/**"
+    dependencies:
+      - target: PacketCore
+      - target: BPFEngine
+      - target: HelperXPCProtocol
+      - target: com.packetcraft.helper
+        embed: false
+      - sdk: ServiceManagement.framework
+    settings:
+      base:
+        PRODUCT_NAME: PacketCraft
+        PRODUCT_BUNDLE_IDENTIFIER: com.packetcraft.app
+        INFOPLIST_FILE: Sources/PacketCraftApp/Resources/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Sources/PacketCraftApp/Resources/PacketCraft.entitlements
+    postBuildScripts:
+      - name: Embed SMAppService Privileged Helper & LaunchDaemon Plist
+        script: |
+          set -euo pipefail
+          HELPER_DIR="${TARGET_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Library/HelperTools"
+          DAEMON_DIR="${TARGET_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Library/LaunchDaemons"
+          mkdir -p "${HELPER_DIR}" "${DAEMON_DIR}"
+          cp -f "${BUILT_PRODUCTS_DIR}/com.packetcraft.helper" "${HELPER_DIR}/com.packetcraft.helper"
+          chmod 755 "${HELPER_DIR}/com.packetcraft.helper"
+          cp -f "${SRCROOT}/Sources/PacketCraftHelper/com.packetcraft.helper.plist" "${DAEMON_DIR}/com.packetcraft.helper.plist"
+          chmod 644 "${DAEMON_DIR}/com.packetcraft.helper.plist"
+
+  PacketCoreTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests/PacketCoreTests
+    dependencies:
+      - target: PacketCore
