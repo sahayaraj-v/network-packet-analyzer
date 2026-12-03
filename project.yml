@@ -22,6 +22,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.packetcraft.core
         DEFINES_MODULE: YES
+        GENERATE_INFOPLIST_FILE: YES
 
   BPFEngine:
     type: framework
@@ -35,6 +36,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.packetcraft.bpfengine
         DEFINES_MODULE: YES
+        GENERATE_INFOPLIST_FILE: YES
 
   HelperXPCProtocol:
     type: framework
@@ -45,6 +47,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.packetcraft.xpcprotocol
         DEFINES_MODULE: YES
+        GENERATE_INFOPLIST_FILE: YES
 
   com.packetcraft.helper:
     type: tool
@@ -89,6 +92,7 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Sources/PacketCraftApp/Resources/PacketCraft.entitlements
     postBuildScripts:
       - name: Embed SMAppService Privileged Helper & LaunchDaemon Plist
+        basedOnDependencyAnalysis: false
         script: |
           set -euo pipefail
           HELPER_DIR="${TARGET_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Library/HelperTools"
@@ -106,3 +110,6 @@ targets:
       - path: Tests/PacketCoreTests
     dependencies:
       - target: PacketCore
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
