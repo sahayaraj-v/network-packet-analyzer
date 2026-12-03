@@ -1,5 +1,7 @@
 # PacketCraft — macOS Native L2/L3/L4 Packet Crafter & Flow Visualizer
 
+> **Note:** This project is **100% vibecoded**.
+
 A lightweight, educational, **Pure Swift (macOS 14+)** alternative to Wireshark + packet crafters built for **developers and security learners**. Compose raw Layer 2/3/4 frames interactively, inject them onto real macOS interfaces via `/dev/bpf*` (or safely over an isolated virtual wire), correlate responses, and inspect both **32-bit RFC packet anatomy** and **live packet flow diagrams**.
 
 ---
